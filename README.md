@@ -1,12 +1,12 @@
 # Daily podcast
 
-`podcast.py` turns your day into a short spoken episode that you can listen to on the way to work. Claude Code (`claude -p`) gathers the news from your tools and writes the script. A text-to-speech model on your Mac voices it, in your own voice if you record a clip.
+`podcast.py` turns your day into a short spoken episode that you can listen to on the way to work. Claude Code (`claude -p`) gathers the news from your tools and writes the script. A text-to-speech model on your computer voices it. On a Mac, it can use your own voice if you record a clip.
 
 The repository ships segments for Slack, Jira, Confluence, Gerrit reviews, Datadog alerts, tech news, and stock prices. Each segment is one Markdown file, so you can add your own.
 
 ## Requirements
 
-- macOS on Apple silicon. The dependencies include MLX, and the voice stage encodes audio with `afconvert`.
+- macOS on Apple silicon, or Windows 10 or 11 with the extra steps in [Windows setup](#windows-setup).
 - [uv](https://docs.astral.sh/uv/). It installs Python 3.12 and the pinned dependencies from `podcast.py.lock` on the first run.
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code), logged in. Each segment calls `claude -p` with its own read-only tools, so connect the MCP servers that your segments use.
 
@@ -29,6 +29,48 @@ The repository ships segments for Slack, Jira, Confluence, Gerrit reviews, Datad
 	```
 
 	The first run downloads the Kokoro voice (350 MB) into `models/`. The episode is in `episodes/<date>-news/episode.m4a`.
+
+## Windows setup
+
+On Windows, the voice stage encodes audio with ffmpeg and only the `kokoro` engine runs. `qwen3_clone` needs MLX on Apple silicon, and `say` is a macOS command. The `publish` stage copies the episode but shows no notification. Run these commands in PowerShell:
+
+1. Install uv, Git for Windows, and ffmpeg. Claude Code uses Git Bash on Windows, and the ffmpeg package includes `ffprobe`, which the voice stage uses to measure the episode:
+
+	```powershell
+	winget install --id astral-sh.uv -e
+	winget install --id Git.Git -e
+	winget install --id Gyan.FFmpeg -e
+	```
+
+2. Install Claude Code, then run `claude` once to log in:
+
+	```powershell
+	irm https://claude.ai/install.ps1 | iex
+	```
+
+3. Turn on Python's UTF-8 mode. Without it, Python reads the prompts and scripts in the Windows code page and garbles accented letters, so `podcast.py` refuses to start:
+
+	```powershell
+	setx PYTHONUTF8 1
+	```
+
+4. Open a new terminal so that the new `PATH` and `PYTHONUTF8` apply, then follow [Quick start](#quick-start). The example profile already uses `kokoro`.
+
+On Windows, a few other settings change:
+
+- `publish.dir` can be a OneDrive folder, such as `~/OneDrive/Podcasts`, to get each episode on your phone.
+- The `gerrit` segment runs `python3`, which on Windows can open the Microsoft Store. Set `collect: [uv, run, gerrit.py]` in `segments/gerrit.md`. Windows includes the OpenSSH client that the segment needs.
+- Run `scripts/check-private.sh` from Git Bash.
+
+To run every day at 10:00, register a scheduled task from the project folder. With `-StartWhenAvailable`, a run missed while the PC was asleep or off starts at the next opportunity. The task runs only while you are logged in, and logs to `podcast.log`:
+
+```powershell
+$action = New-ScheduledTaskAction -Execute "cmd.exe" -Argument "/c uv run podcast.py run --mode work >> podcast.log 2>&1" -WorkingDirectory $PWD
+$trigger = New-ScheduledTaskTrigger -Daily -At 10:00
+Register-ScheduledTask -TaskName "daily-podcast" -Action $action -Trigger $trigger -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable)
+```
+
+To remove it, run `Unregister-ScheduledTask -TaskName daily-podcast`.
 
 ## How a run works
 
@@ -105,6 +147,8 @@ Set `omit_when_empty: true` to leave a segment out of the script when it has not
 - `kokoro` is Kokoro-82M through `kokoro-onnx`, the fast default. Its voices start with their language: `af_heart` is American English and `ff_siwis` is French.
 - `say` is the macOS built-in voice.
 
+`qwen3_clone` and `say` run only on macOS. On Windows, use `kokoro`.
+
 Paths in `tts` are relative to the project folder. Switching `tts.engine` keeps the other settings, so the fallback is a one-line change.
 
 The numbers come from one 1122-word French script on an M3 Pro with 36 GB. The pace is the word count of `script.md` divided by the length of `episode.m4a`, pauses included. The voice stage prints the pace after each episode. When a draft runs more than 10% over its word budget, the script stage asks Claude once to cut it.
@@ -154,7 +198,7 @@ Then rerun `uv run podcast.py voice --mode work --force`.
 
 ## Run every day at 10:00
 
-The template runs `run --mode work`. To play another mode, edit the template before you install it. If the Mac is asleep at 10:00, launchd runs the job once on wake. To install it:
+On Windows, see [Windows setup](#windows-setup). On macOS, the template runs `run --mode work`. To play another mode, edit the template before you install it. If the Mac is asleep at 10:00, launchd runs the job once on wake. To install it:
 
 ```sh
 sed "s|__PROJECT_DIR__|$PWD|g; s|__HOME__|$HOME|g" launchd/daily-podcast.plist.template > ~/Library/LaunchAgents/local.daily-podcast.plist

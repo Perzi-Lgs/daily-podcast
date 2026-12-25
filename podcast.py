@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.12,<3.13"
-# dependencies = ["pyyaml>=6", "kokoro-onnx>=0.4.9", "mlx-audio[tts]==0.6.13", "num2words>=0.5.14", "huggingface-hub"]
+# dependencies = ["pyyaml>=6", "kokoro-onnx>=0.4.9", "mlx-audio[tts]==0.6.13; sys_platform == 'darwin'", "num2words>=0.5.14", "huggingface-hub"]
 # ///
 """Daily personal podcast: gather news with `claude -p`, write a spoken script, voice it with local TTS."""
 
@@ -167,6 +167,8 @@ class ClaudeResult:
 def main() -> int:
     """main parses the CLI, loads the profile and registry, and runs the requested stages."""
     sys.stdout.reconfigure(line_buffering=True)
+    if os.name == "nt" and not sys.flags.utf8_mode:
+        sys.exit("podcast.py needs Python's UTF-8 mode on Windows: run `setx PYTHONUTF8 1`, then open a new terminal")
     parser = argparse.ArgumentParser(prog="podcast.py", description=__doc__)
     parser.add_argument("stage", choices=["init", "run", *STAGES])
     parser.add_argument("--mode", help="a mode from profile.yaml, e.g. work, required by every stage but init")
@@ -290,7 +292,7 @@ def voice(run: Run) -> bool:
     with tempfile.TemporaryDirectory() as tmp:
         raw = profile.engine.synthesize(paragraphs, profile.voice, profile.language, Path(tmp))
         partial = temp_path(episode.audio_path)
-        subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", str(raw), str(partial)], check=True)
+        encode_m4a(raw, partial)
         commit(partial, episode.audio_path)
     minutes = duration_s(episode.audio_path) / 60
     words = len(script.split())
@@ -357,7 +359,7 @@ def run_collect(segment: Segment, settings: dict, window: Window) -> str:
 def claude(prompt: str, tools: tuple[str, ...]) -> ClaudeResult:
     """claude runs one headless `claude -p` call that may use only the given tools."""
     builtins = [t for t in tools if not t.startswith("mcp__")]
-    cmd = ["claude", "-p", "--output-format", "stream-json", "--verbose"]
+    cmd = [shutil.which("claude") or "claude", "-p", "--output-format", "stream-json", "--verbose"]
     cmd += ["--permission-mode", "dontAsk", "--no-session-persistence"]
     if tools:
         cmd += ["--allowedTools", ",".join(tools)]
@@ -542,6 +544,8 @@ def preset_voice(defaults: dict[str, str]) -> Callable[[dict, str], PresetVoice]
 
 def cloned_voice(tts: dict, language: str) -> ClonedVoice:
     """cloned_voice reads tts.reference, a clip of the speaker, and tts.reference_text, a file with its exact words."""
+    if sys.platform != "darwin":
+        raise StageError("tts.engine qwen3_clone runs on MLX and needs macOS on Apple silicon, use kokoro")
     reference, transcript_file = (tts_file(tts, key) for key in ("reference", "reference_text"))
     transcript = " ".join(transcript_file.read_text().split())
     if not transcript:
@@ -633,10 +637,22 @@ def render_wav(label: str, started: float, paragraphs: list[str], synth: Callabl
     return out
 
 
+def encode_m4a(raw: Path, out: Path) -> None:
+    """encode_m4a encodes an audio file to AAC in an M4A container with afconvert on macOS, else ffmpeg."""
+    if sys.platform == "darwin":
+        cmd = ["afconvert", "-f", "m4af", "-d", "aac", str(raw), str(out)]
+    else:
+        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-c:a", "aac", "-f", "mp4", str(out)]
+    subprocess.run(cmd, check=True)
+
+
 def duration_s(path: Path) -> float:
-    """duration_s reads the duration of an audio file with afinfo."""
-    info = subprocess.run(["afinfo", str(path)], capture_output=True, text=True, check=True).stdout
-    return float(re.search(r"estimated duration: ([\d.]+)", info)[1])
+    """duration_s reads the duration of an audio file with afinfo on macOS, else ffprobe."""
+    if sys.platform == "darwin":
+        info = subprocess.run(["afinfo", str(path)], capture_output=True, text=True, check=True).stdout
+        return float(re.search(r"estimated duration: ([\d.]+)", info)[1])
+    cmd = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)]
+    return float(subprocess.run(cmd, capture_output=True, text=True, check=True).stdout)
 
 
 def download_model(name: str) -> Path:
@@ -662,7 +678,9 @@ def download_qwen3() -> None:
 
 
 def notify(message: str) -> None:
-    """notify shows a macOS notification and ignores failures."""
+    """notify shows a macOS notification, does nothing on other systems, and ignores failures."""
+    if sys.platform != "darwin":
+        return
     script = ['on run argv', 'display notification (item 1 of argv) with title "Daily podcast"', 'end run']
     subprocess.run(["osascript", *[a for line in script for a in ("-e", line)], message], check=False, timeout=10)
 
