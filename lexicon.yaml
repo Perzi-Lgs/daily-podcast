@@ -1,0 +1,23 @@
+# Spoken respellings per listener language, applied right before text-to-speech.
+# A term matches as a whole word, ignoring case. Its value is what the engine should say.
+# Code spells out ticket numbers and other numbers, so a ticket key needs only its project key here.
+# Put your own terms, such as internal project keys and service names, under lexicon in profile.yaml.
+# The French respellings were tuned on the qwen3_clone engine.
+fr:
+  Gerrit: Guèrritte
+  consumer: consioumeur
+  on-call: onne-kôl
+  Bazel: Béïzel
+  build: bilde
+  Jira: Djira
+  sync: sinc
+  mockery: mokeuri
+  Concourse: Konkorse
+  usecase: youss kéïss
+  usecases: youss kéïssiz
+  foreign key: forine ki
+  leads: lidz
+en:
+  nginx: engine x
+  kubectl: kube control
+  PostgreSQL: Postgres Q L

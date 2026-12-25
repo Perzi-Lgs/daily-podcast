@@ -1,0 +1,50 @@
+listener:
+  name: Alex
+  role: Backend engineer
+  team: Platform team
+  company: Example Corp
+  language: en  # en or fr
+
+target_minutes: 8
+
+tts:
+  engine: kokoro  # qwen3_clone, kokoro, or say
+  # voice: af_heart  # kokoro and say only. Defaults: kokoro af_heart or ff_siwis, say Samantha or Thomas
+  # qwen3_clone only: a clip of your voice and a file with its exact words. See "Use your own voice" in README.md.
+  # reference: voices/me.wav
+  # reference_text: voices/me.txt
+
+# Optional. Copies each episode here, for example to reach your phone through iCloud Drive.
+# publish:
+#   dir: ~/Library/Mobile Documents/com~apple~CloudDocs/Podcasts
+
+# Settings per segment id. Each segment receives only its own block.
+segments:
+  slack:
+    channels: ["#team-backend", "#team-backend-alerts"]
+  company:
+    slack_channels: ["#announcements"]
+    confluence_spaces: []
+  jira:
+    projects: [ACME]
+    exclude_projects: []
+  gerrit:
+    user: alex
+    host: review.example.com
+    port: 29418
+  alerts:
+    services: [api-gateway, search-worker-*]
+  tech:
+    subjects: [Go, PostgreSQL, Kafka, Kubernetes, AI coding agents]
+  stocks:
+    tickers: [AAPL, NVDA, "^FCHI", "^GSPC"]  # Yahoo Finance symbols
+
+# Optional. Your own respellings for listener.language, merged over lexicon.yaml.
+# lexicon:
+#   ACME: Ack-mee
+
+# Mode name to the ordered list of segment ids it plays.
+modes:
+  work: [slack, gerrit, jira, alerts, company]
+  news: [tech, stocks]
+  full: [slack, gerrit, jira, alerts, company, tech, stocks]
