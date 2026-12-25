@@ -1,0 +1,11 @@
+profile.yaml
+.private-words
+episodes/
+voices/
+models/
+*.log
+*.wav
+*.m4a
+__pycache__/
+.*.tmp
+.DS_Store
