@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>local.daily-podcast</string>
+	<key>WorkingDirectory</key>
+	<string>__PROJECT_DIR__</string>
+	<!-- caffeinate -i keeps the Mac from idle sleep until the run ends. -->
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/bin/caffeinate</string>
+		<string>-i</string>
+		<string>/opt/homebrew/bin/uv</string>
+		<string>run</string>
+		<string>podcast.py</string>
+		<string>run</string>
+		<string>--mode</string>
+		<string>work</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>__HOME__/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+	</dict>
+	<!-- Runs daily at 10:00. If the Mac is asleep at 10:00, launchd runs the job once on wake. If the Mac is off, the run is skipped. -->
+	<key>StartCalendarInterval</key>
+	<dict>
+		<key>Hour</key>
+		<integer>10</integer>
+		<key>Minute</key>
+		<integer>0</integer>
+	</dict>
+	<key>StandardOutPath</key>
+	<string>__PROJECT_DIR__/podcast.log</string>
+	<key>StandardErrorPath</key>
+	<string>__PROJECT_DIR__/podcast.log</string>
+</dict>
+</plist>
