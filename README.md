@@ -177,7 +177,7 @@ If you publish your own fork, list your private terms in `.private-words`, one p
 scripts/check-private.sh
 ```
 
-The check reads every commit that a push could send. With jj, that is `::(@ | bookmarks())`. With git, that is `HEAD` and every local branch. The check fails when a commit tracks a file that `.gitignore` ignores, or when a private term appears in a tracked file, a file name, a commit message, or a commit author.
+The check reads every commit that a push could send and that is not already on a remote. With jj, that is `::(@ | bookmarks()) ~ ::remote_bookmarks()`. With git, that is `HEAD` and every local branch, minus commits already on a remote. A commit that is already public is skipped, because checking it again cannot unpublish it. The check fails when a commit tracks a file that `.gitignore` ignores, or when a private term appears in a tracked file, a file name, a commit message, or a commit author.
 
 To run the check on every push, install it once:
 

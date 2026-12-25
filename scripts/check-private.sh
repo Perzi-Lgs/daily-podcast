@@ -14,11 +14,11 @@ if [[ ! -s $terms ]]; then
 fi
 
 if [[ -d .jj ]]; then
-  scope="jj revset ::(@ | bookmarks())"
-  commits=$(jj log --no-graph -r '::(@ | bookmarks()) ~ root()' -T 'commit_id ++ "\n"')
+  scope="jj revset ::(@ | bookmarks()) ~ ::remote_bookmarks()"
+  commits=$(jj log --no-graph -r '::(@ | bookmarks()) ~ ::remote_bookmarks() ~ root()' -T 'commit_id ++ "\n"')
 else
-  scope="git HEAD and local branches"
-  commits=$(git rev-list HEAD --branches)
+  scope="git HEAD and local branches, minus commits already on a remote"
+  commits=$(git rev-list HEAD --branches --not --remotes)
 fi
 if [[ -z $commits ]]; then
   echo "check-private: no commit to check"
