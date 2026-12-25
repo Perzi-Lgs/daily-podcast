@@ -1,0 +1,5 @@
+# Terms that must never reach a public commit, one per line. Lines that start with # are comments.
+# scripts/check-private.sh fails when a term appears, ignoring case and even inside a longer word, in a tracked file,
+# a file name, a commit message, or a commit author, in any commit you would push.
+# List your name and email, your employer, internal hosts, project keys, service names, Slack channels,
+# and the names of colleagues that appear in your episodes.
